@@ -791,7 +791,8 @@ export default function Home() {
       const F =
         "uniform float t;uniform vec3 A,B;varying float vd;varying vec3 vn,vv;void main(){float fr=pow(1.-abs(dot(normalize(vn),normalize(vv))),2.2);vec3 c=mix(A,B,smoothstep(.2,.8,vd));c=mix(c,vec3(0.35,.75,1.),smoothstep(.55,1.,sin(vd*8.+t*.8)*.5+.5)*.55);c=mix(c,vec3(.78,.9,1.),fr*.75);gl_FragColor=vec4(mix(c,vec3(1.),.14),1.);}";
 
-      const geom = new THREE.SphereGeometry(1, 56, 56);
+      const isMobInit = typeof window !== "undefined" && window.innerWidth <= 860;
+      const geom = new THREE.SphereGeometry(1, isMobInit ? 28 : 40, isMobInit ? 28 : 40);
       const mat = new THREE.ShaderMaterial({
         uniforms: U,
         vertexShader: V,
@@ -820,14 +821,15 @@ export default function Home() {
 
       function rz() {
         const s = box.clientWidth;
-        rx = s * (s < 420 ? 0.44 : 0.52);
-        ry = s * (s < 420 ? 0.22 : 0.24);
+        const isMob = typeof window !== "undefined" && window.innerWidth <= 860;
+        rx = s * (s < 480 ? 0.33 : 0.48);
+        ry = s * (s < 480 ? 0.14 : 0.22);
         og.forEach((o) => {
           o.style.width = rx * 2 + "px";
           o.style.height = ry * 2 + "px";
           o.style.margin = -ry + "px 0 0 " + -rx + "px";
         });
-        r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        r.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMob ? 1.35 : 1.75));
         r.setSize(s, s, false);
       }
       rz();
@@ -2497,24 +2499,35 @@ export default function Home() {
 
       if ((window as any).sfx) (window as any).sfx.ringNow();
       let spk = 0;
-      (function l() {
-        if (done) return;
-        if (spk)
+      let spkRafId: number | null = null;
+      function runSpkLoop() {
+        if (spkRafId !== null || done) return;
+        (function l() {
+          if (done || !spk) {
+            spkRafId = null;
+            return;
+          }
           (window as any).mic =
             0.14 +
             0.36 *
               Math.abs(Math.sin(Date.now() / 95) * Math.sin(Date.now() / 310));
-        requestAnimationFrame(l);
-      })();
+          spkRafId = requestAnimationFrame(l);
+        })();
+      }
 
       function quiet() {
         spk = 0;
         (window as any).mic = 0;
+        if (spkRafId !== null) {
+          cancelAnimationFrame(spkRafId);
+          spkRafId = null;
+        }
       }
 
       function finish() {
         if (done || !inn || !ia) return;
         done = 1;
+        quiet();
         try {
           sessionStorage.setItem("ca1", "1");
         } catch {}
@@ -2585,6 +2598,7 @@ export default function Home() {
       };
       window.addEventListener("keydown", onIntroEsc);
       (window as any).__introCleanup = () => {
+        quiet();
         window.removeEventListener("keydown", onIntroEsc);
       };
       setTimeout(() => {
@@ -2668,6 +2682,7 @@ export default function Home() {
         if (ics) ics.textContent = "Connected";
         if (iv) iv.className = "vw ai";
         spk = 1;
+        runSpkLoop();
 
         let capD = 0,
           spD = !snd;
@@ -3739,6 +3754,7 @@ export default function Home() {
         </div>
       </header>
 
+      <main id="main-content">
       <section id="products" style={{ paddingTop: "70px", paddingBottom: "24px" }}>
         <div
           className="gt"
@@ -4771,6 +4787,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      </main>
 
       <footer>
         <div className="w">
@@ -4784,6 +4801,91 @@ export default function Home() {
                 AI voice agents, chatbots and ordering for restaurants and
                 takeaways.
               </p>
+              <div
+                className="f-social"
+                style={{
+                  display: "flex",
+                  gap: "10px",
+                  marginTop: "18px",
+                  alignItems: "center",
+                }}
+              >
+                <a
+                  href="https://www.linkedin.com/company/callautomate/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="CallAutomate on LinkedIn"
+                  className="f-social-btn"
+                  title="LinkedIn"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "10px",
+                    background: "rgba(15, 23, 42, 0.04)",
+                    border: "1px solid var(--ln, #e2e8f0)",
+                    color: "var(--ink, #0f172a)",
+                    padding: 0,
+                    transition: "all 0.2s ease",
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.45a1.64 1.64 0 0 0-1.66 1.64 1.65 1.65 0 0 0 1.66 1.65 1.65 1.65 0 0 0 1.65-1.65c0-.9-.74-1.64-1.65-1.64Z" />
+                  </svg>
+                </a>
+                <a
+                  href="https://www.facebook.com/people/Call-Automate/61586211117004/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="CallAutomate on Facebook"
+                  className="f-social-btn"
+                  title="Facebook"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "10px",
+                    background: "rgba(15, 23, 42, 0.04)",
+                    border: "1px solid var(--ln, #e2e8f0)",
+                    color: "var(--ink, #0f172a)",
+                    padding: 0,
+                    transition: "all 0.2s ease",
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2.04C6.5 2.04 2 6.53 2 12.06C2 17.06 5.66 21.21 10.44 21.96V14.96H7.9V12.06H10.44V9.85C10.44 7.34 11.93 5.96 14.22 5.96C15.31 5.96 16.45 6.15 16.45 6.15V8.62H15.19C13.95 8.62 13.56 9.39 13.56 10.18V12.06H16.34L15.89 14.96H13.56V21.96A10 10 0 0 0 22 12.06C22 6.53 17.5 2.04 12 2.04Z" />
+                  </svg>
+                </a>
+                <a
+                  href="https://wa.me/35361555222"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="CallAutomate on WhatsApp"
+                  className="f-social-btn"
+                  title="WhatsApp"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "10px",
+                    background: "rgba(37, 211, 102, 0.08)",
+                    border: "1px solid rgba(37, 211, 102, 0.25)",
+                    color: "#25d366",
+                    padding: 0,
+                    transition: "all 0.2s ease",
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 15 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M9.53 7.04C9.36 7.05 9.13 7.11 8.93 7.33C8.73 7.55 8.16 8.09 8.16 9.2C8.16 10.3 8.96 11.37 9.07 11.53C9.18 11.69 10.61 13.9 12.82 14.85C14.65 15.64 15.03 15.48 15.44 15.44C15.85 15.4 16.77 14.89 16.96 14.34C17.15 13.79 17.15 13.33 17.09 13.23C17.03 13.13 16.89 13.07 16.67 12.96C16.45 12.85 15.37 12.32 15.17 12.24C14.97 12.16 14.83 12.12 14.69 12.34C14.55 12.56 14.15 13.04 14.03 13.18C13.91 13.32 13.79 13.34 13.57 13.23C13.35 13.12 12.64 12.89 11.8 12.14C11.14 11.55 10.69 10.82 10.57 10.61C10.45 10.4 10.56 10.28 10.67 10.17C10.77 10.07 10.89 9.91 11.01 9.77C11.13 9.63 11.17 9.53 11.25 9.37C11.33 9.21 11.29 9.07 11.23 8.96C11.17 8.85 10.69 7.68 10.49 7.2C10.29 6.72 10.1 6.79 9.94 6.78C9.8 6.77 9.64 6.77 9.53 7.04Z" />
+                  </svg>
+                </a>
+              </div>
             </div>
             <div>
               <h4>Products</h4>
