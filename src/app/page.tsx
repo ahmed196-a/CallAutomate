@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import * as THREE from "three";
-import VoiceOrbScreen from "@/components/VoiceOrbScreen";
+import dynamic from "next/dynamic";
 import { getLenis } from "@/components/SmoothScroll";
 import { scrollScheduler, GeometryCache } from "@/lib/scrollScheduler";
+
+const VoiceOrbScreen = dynamic(() => import("@/components/VoiceOrbScreen"), {
+  ssr: false,
+});
 
 const LOGO_SRC = "/logo-removebg-preview.png";
 
@@ -14,7 +17,6 @@ declare global {
     stopHeroOrb?: () => void;
     startHeroOrb?: () => void;
     __openVoiceOrb?: () => void;
-    THREE?: typeof THREE;
   }
 }
 
@@ -31,9 +33,7 @@ export default function Home() {
   }, [isVoiceOrbOpen]);
 
   useEffect(() => {
-    // Ensure window.THREE is available
     if (typeof window !== "undefined") {
-      window.THREE = THREE;
       window.__openVoiceOrb = () => {
         window.__isVoiceOrbOpen = true;
         window.stopHeroOrb?.();
@@ -732,252 +732,54 @@ export default function Home() {
       scrollScheduler.subscribe("f", f);
 
       const box = document.querySelector(".orb") as HTMLElement;
-      const cs = document.getElementById("oc") as HTMLCanvasElement;
-      if (!box || !cs || !(window as any).THREE) return;
+      if (!box) return;
 
-      const r = (() => {
-        try {
-          return new THREE.WebGLRenderer({
-            canvas: cs,
-            alpha: true,
-            antialias: true,
-          });
-        } catch {
-          return {
-            setPixelRatio: () => {},
-            setSize: () => {},
-            render: () => {},
-            getContext: () => ({
-              readPixels: (
-                a: any,
-                b: any,
-                c: any,
-                d: any,
-                e: any,
-                f: any,
-                px: any
-              ) => {
-                px[3] = 0;
-              },
-            }),
-          } as any;
-        }
-      })();
-
-      const sc = new THREE.Scene();
-      const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 10);
-      cam.position.z = 4.4;
-
-      let TA = new THREE.Color(0.043, 0.08, 0.22);
-      let TB = new THREE.Color(0.18, 0.45, 0.93);
-      const U = {
-        t: { value: 0 },
-        u: { value: 0 },
-        A: { value: TA.clone() },
-        B: { value: TB.clone() },
-      };
+      const toRgbStr = (c: number[]) =>
+        `rgb(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)})`;
 
       (window as any).orbTo = (a: number[], b: number[]) => {
-        TA = new THREE.Color(a[0], a[1], a[2]);
-        TB = new THREE.Color(b[0], b[1], b[2]);
+        box.style.setProperty("--orb-a", toRgbStr(a));
+        box.style.setProperty("--orb-b", toRgbStr(b));
       };
 
-      const N =
-        "float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}float no(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}";
-      const V =
-        "uniform float t,u;varying float vd;varying vec3 vn,vv;" +
-        N +
-        "void main(){float d=no(position*1.5+t*.35)*.55+no(position*3.2-t*.6)*.22;vd=d;vec3 q=position*(1.+(d-.4)*(.7+u*1.6));vec4 mv=modelViewMatrix*vec4(q,1.);vn=normalMatrix*normal;vv=-mv.xyz;gl_Position=projectionMatrix*mv;}";
-      const F =
-        "uniform float t;uniform vec3 A,B;varying float vd;varying vec3 vn,vv;void main(){float fr=pow(1.-abs(dot(normalize(vn),normalize(vv))),2.2);vec3 c=mix(A,B,smoothstep(.2,.8,vd));c=mix(c,vec3(0.35,.75,1.),smoothstep(.55,1.,sin(vd*8.+t*.8)*.5+.5)*.55);c=mix(c,vec3(.78,.9,1.),fr*.75);gl_FragColor=vec4(mix(c,vec3(1.),.14),1.);}";
-
-      const isMobInit = typeof window !== "undefined" && window.innerWidth <= 860;
-      const geom = new THREE.SphereGeometry(1, isMobInit ? 28 : 40, isMobInit ? 28 : 40);
-      const mat = new THREE.ShaderMaterial({
-        uniforms: U,
-        vertexShader: V,
-        fragmentShader: F,
-      });
-      const mesh = new THREE.Mesh(geom, mat);
-      sc.add(mesh);
-
-      let sy = typeof window !== "undefined" ? window.scrollY : 0;
-      const onScroll = (newSy: number) => {
-        sy = newSy;
-        if (isOrbInView) startLpIfNeeded();
+      const startOrb = () => {
+        if (!window.__isVoiceOrbOpen) {
+          box.classList.remove("orb-modal-paused");
+        }
       };
-
-      const chArr = [].slice.call(box.querySelectorAll(".chip")) as HTMLElement[];
-      const chPrevZ = new Array(chArr.length).fill("");
-      chArr.forEach((e) => {
-        e.style.opacity = "1";
-      });
-      let mx = 0,
-        my = 0,
-        sm = 0.1;
-      let rx = 0,
-        ry = 0;
-      const og = document.querySelectorAll(".orr") as NodeListOf<HTMLElement>;
-
-      function rz() {
-        const s = box.clientWidth;
-        const isMob = typeof window !== "undefined" && window.innerWidth <= 860;
-        rx = s * (s < 480 ? 0.33 : 0.48);
-        ry = s * (s < 480 ? 0.14 : 0.22);
-        og.forEach((o) => {
-          o.style.width = rx * 2 + "px";
-          o.style.height = ry * 2 + "px";
-          o.style.margin = -ry + "px 0 0 " + -rx + "px";
-        });
-        r.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMob ? 1.35 : 1.75));
-        r.setSize(s, s, false);
-      }
-      rz();
-      window.addEventListener("resize", rz);
-      const onMouseMove = (e: MouseEvent) => {
-        mx = e.clientX / window.innerWidth - 0.5;
-        my = e.clientY / window.innerHeight - 0.5;
+      const stopOrb = () => {
+        box.classList.add("orb-modal-paused");
       };
-      window.addEventListener("mousemove", onMouseMove);
-
-      let boxRo: ResizeObserver | null = null;
-      if (window.ResizeObserver) {
-        boxRo = new ResizeObserver(rz);
-        boxRo.observe(box);
-      }
+      window.startHeroOrb = startOrb;
+      window.stopHeroOrb = stopOrb;
 
       let isOrbInView = true;
       let orbObserver: IntersectionObserver | null = null;
-      let lpRafId: number | null = null;
-      let lastTs: number | null = null;
-      let simTime = 0;
-
-      function startLpIfNeeded() {
-        if (isOrbInView && !document.hidden && !R && !lpRafId && !window.__isVoiceOrbOpen) {
-          lastTs = null;
-          lpRafId = requestAnimationFrame(lp);
-        }
-      }
-      window.startHeroOrb = startLpIfNeeded;
-      window.stopHeroOrb = stopLp;
-
-      function stopLp() {
-        if (lpRafId) {
-          cancelAnimationFrame(lpRafId);
-          lpRafId = null;
-        }
-        lastTs = null;
-      }
-
-      const heroSection =
-        (document.querySelector(".hero") as HTMLElement) || box;
+      const heroSection = (document.querySelector(".hero") as HTMLElement) || box;
       if (typeof window !== "undefined" && "IntersectionObserver" in window) {
         orbObserver = new IntersectionObserver(
           (entries) => {
             isOrbInView = entries[0].isIntersecting;
-            if (isOrbInView) {
-              startLpIfNeeded();
-            } else {
-              stopLp();
-            }
           },
           { threshold: 0.02, rootMargin: "100px" }
         );
         orbObserver.observe(heroSection);
       }
 
-      const handleVisChange = () => {
-        if (document.hidden) {
-          stopLp();
-        } else {
-          startLpIfNeeded();
-        }
-      };
-      document.addEventListener("visibilitychange", handleVisChange);
-
-      // Initial single render so the orb is immediately ready
-      r.render(sc, cam);
-
-      function lp(ts: number) {
-        if (!isOrbInView || document.hidden || R || window.__isVoiceOrbOpen) {
-          lpRafId = null;
-          lastTs = null;
-          return;
-        }
-        lpRafId = requestAnimationFrame(lp);
-
-        if (lastTs !== null) {
-          const dt = Math.min((ts - lastTs) / 1000, 0.1);
-          simTime += dt;
-        }
-        lastTs = ts;
-
-        const t = R ? 2 : simTime;
-        U.t.value = t;
-        sm +=
-          (((window as any).mic ||
-            0.1 + 0.26 * Math.abs(Math.sin(t * 2.7) * Math.sin(t * 0.9 + 1))) -
-            sm) *
-          0.15;
-        U.u.value = sm;
-        U.A.value.lerp(TA, 0.05);
-        U.B.value.lerp(TB, 0.05);
-        mesh.rotation.y = t * 0.12 + mx * 0.8 + sy * 0.004;
+      const onScroll = (sy: number) => {
+        if (!isOrbInView || R) return;
         box.style.transform =
           "translateY(" +
           sy * 0.16 +
           "px) scale(" +
           (1 - Math.min(sy / 1500, 0.22)) +
           ")";
-        mesh.rotation.x = my * 0.5;
-        r.render(sc, cam);
-
-        const n = chArr.length;
-        for (let i = 0; i < n; i++) {
-          const e = chArr[i];
-          const a = t * 0.45 + (i * 6.2832) / n;
-          const x = Math.cos(a) * rx;
-          const z = Math.sin(a);
-          const y = z * ry - x * 0.16;
-          e.style.transform =
-            "translate(-50%,-50%) translate(" +
-            x +
-            "px," +
-            y +
-            "px) scale(" +
-            (0.94 + 0.1 * ((z + 1) / 2)) +
-            ")";
-          e.style.opacity = "1";
-          const targetZ = z > 0 ? "4" : "3";
-          if (chPrevZ[i] !== targetZ) {
-            chPrevZ[i] = targetZ;
-            e.style.zIndex = targetZ;
-          }
-        }
-      }
+      };
       scrollScheduler.subscribe("sy", onScroll);
-      startLpIfNeeded();
 
       (window as any).__orbCleanup = () => {
-        stopLp();
-        window.removeEventListener("resize", rz);
-        window.removeEventListener("mousemove", onMouseMove);
         scrollScheduler.unsubscribe("sy");
-        document.removeEventListener("visibilitychange", handleVisChange);
         if (orbObserver) orbObserver.disconnect();
-        if (boxRo) boxRo.disconnect();
-        if (mesh) {
-          mesh.geometry.dispose();
-          if (Array.isArray(mesh.material)) {
-            mesh.material.forEach((m: any) => m.dispose());
-          } else {
-            mesh.material.dispose();
-          }
-          sc.remove(mesh);
-        }
-        if (r && typeof r.dispose === "function") {
-          r.dispose();
-        }
       };
     })();
 
@@ -3283,6 +3085,7 @@ export default function Home() {
       );
 
       const animTargets = [
+        document.querySelector(".orb"),
         document.querySelector(".big"),
         document.querySelector(".con"),
         document.querySelector(".pill"),
@@ -3357,36 +3160,36 @@ export default function Home() {
 
   return (
     <>
-      <button
-        className="snd mot"
-        id="mot"
-        type="button"
-        aria-label="Reduce motion"
-        aria-pressed="false"
-        title="Reduce motion"
-      >
-        <svg className="m0" viewBox="0 0 24 24">
-          <path d="M8 5v14M16 5v14" />
-        </svg>
-        <svg className="m1" viewBox="0 0 24 24">
-          <path d="M7 5l12 7-12 7z" />
-        </svg>
-      </button>
-
-      <button
-        className="snd"
-        id="snd"
-        type="button"
-        aria-label="Turn sound on"
-        aria-pressed="false"
-      >
-        <svg className="s0" viewBox="0 0 24 24">
-          <path d="M11 5L6 9H3v6h3l5 4zM16 9l5 6M21 9l-5 6" />
-        </svg>
-        <svg className="s1" viewBox="0 0 24 24">
-          <path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
-        </svg>
-      </button>
+      {!isVoiceOrbOpen && (
+        <div className="fab-ai">
+          <button
+            className="fab-tip"
+            type="button"
+            onClick={() => setIsVoiceOrbOpen(true)}
+            aria-label="Talk to our AI agent"
+          >
+            <span className="fab-dot" aria-hidden="true" />
+            <span>Talk to our AI agent</span>
+          </button>
+          <button
+            className="fab-call"
+            type="button"
+            onClick={() => setIsVoiceOrbOpen(true)}
+            aria-label="Talk to our AI agent"
+            title="Talk to our AI agent"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="3.5" r="1.3" fill="currentColor" stroke="none" />
+              <path d="M12 5v2.5" />
+              <rect x="4" y="7.5" width="16" height="12.5" rx="4.5" />
+              <path d="M2 12v3.5M22 12v3.5" />
+              <circle cx="9.2" cy="13" r="1.25" fill="currentColor" stroke="none" />
+              <circle cx="14.8" cy="13" r="1.25" fill="currentColor" stroke="none" />
+              <path d="M9.5 16.4c.7.55 1.6.85 2.5.85s1.8-.3 2.5-.85" />
+            </svg>
+          </button>
+        </div>
+      )}
 
       <a className="skip" href="#products">
         Skip to content
@@ -3669,10 +3472,13 @@ export default function Home() {
               </div>
             </div>
             <div className="orb">
-              <div className="fo" aria-hidden="true"></div>
-              <div className="orr"></div>
-              <canvas id="oc" aria-hidden="true"></canvas>
-              <div className="orr f"></div>
+              <div className="orr" aria-hidden="true"></div>
+              <div className="orb-sphere" aria-hidden="true">
+                <div className="orb-swirl-1"></div>
+                <div className="orb-swirl-2"></div>
+                <div className="orb-rim"></div>
+              </div>
+              <div className="orr f" aria-hidden="true"></div>
               <div className="pul" aria-hidden="true">
                 <u></u>
                 <u></u>
@@ -3682,46 +3488,68 @@ export default function Home() {
                 <img alt="" id="cr" src={LOGO_SRC} />
               </div>
               <div className="tst" id="tst" aria-hidden="true"></div>
-              <span className="chip chip-voice">
-                <i>
-                  <svg viewBox="0 0 24 24">
-                    <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
-                  </svg>
-                </i>
-                <span>AI voice</span>
-              </span>
-              <span className="chip chip-wa">
-                <i>
-                  <svg viewBox="0 0 24 24">
-                    <path d="M4 5h16v11H9l-5 4z" />
-                  </svg>
-                </i>
-                <span>WhatsApp</span>
-              </span>
-              <span className="chip chip-meta">
-                <i>
-                  <svg viewBox="0 0 24 24">
-                    <path d="M7 8c-3 0-4 8 0 8 3 0 5-8 10-8 4 0 4 8 0 8-5 0-7-8-10-8z" />
-                  </svg>
-                </i>
-                <span>Meta DMs</span>
-              </span>
-              <span className="chip chip-web">
-                <i>
-                  <svg viewBox="0 0 24 24">
-                    <path d="M3 5h18v14H3zM3 9h18" />
-                  </svg>
-                </i>
-                <span>AI website</span>
-              </span>
-              <span className="chip chip-pos">
-                <i>
-                  <svg viewBox="0 0 24 24">
-                    <path d="M4 7h16v10H4zM8 12h8M12 7V4M12 20v-3" />
-                  </svg>
-                </i>
-                <span>Your POS</span>
-              </span>
+              <div className="chip-orbit">
+                <div className="chip-x" style={{ "--i": 0 } as React.CSSProperties}>
+                  <div className="chip-y">
+                    <span className="chip chip-voice">
+                      <i>
+                        <svg viewBox="0 0 24 24">
+                          <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
+                        </svg>
+                      </i>
+                      <span>AI voice</span>
+                    </span>
+                  </div>
+                </div>
+                <div className="chip-x" style={{ "--i": 1 } as React.CSSProperties}>
+                  <div className="chip-y">
+                    <span className="chip chip-wa">
+                      <i>
+                        <svg viewBox="0 0 24 24">
+                          <path d="M4 5h16v11H9l-5 4z" />
+                        </svg>
+                      </i>
+                      <span>WhatsApp</span>
+                    </span>
+                  </div>
+                </div>
+                <div className="chip-x" style={{ "--i": 2 } as React.CSSProperties}>
+                  <div className="chip-y">
+                    <span className="chip chip-meta">
+                      <i>
+                        <svg viewBox="0 0 24 24">
+                          <path d="M7 8c-3 0-4 8 0 8 3 0 5-8 10-8 4 0 4 8 0 8-5 0-7-8-10-8z" />
+                        </svg>
+                      </i>
+                      <span>Meta DMs</span>
+                    </span>
+                  </div>
+                </div>
+                <div className="chip-x" style={{ "--i": 3 } as React.CSSProperties}>
+                  <div className="chip-y">
+                    <span className="chip chip-web">
+                      <i>
+                        <svg viewBox="0 0 24 24">
+                          <path d="M3 5h18v14H3zM3 9h18" />
+                        </svg>
+                      </i>
+                      <span>AI website</span>
+                    </span>
+                  </div>
+                </div>
+                <div className="chip-x" style={{ "--i": 4 } as React.CSSProperties}>
+                  <div className="chip-y">
+                    <span className="chip chip-pos">
+                      <i>
+                        <svg viewBox="0 0 24 24">
+                          <path d="M4 7h16v10H4zM8 12h8M12 7V4M12 20v-3" />
+                        </svg>
+                      </i>
+                      <span>Your POS</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
           <div
@@ -4930,14 +4758,16 @@ export default function Home() {
         </div>
       </footer>
 
-      <VoiceOrbScreen
-        isOpen={isVoiceOrbOpen}
-        onClose={() => {
-          window.__isVoiceOrbOpen = false;
-          setIsVoiceOrbOpen(false);
-          window.startHeroOrb?.();
-        }}
-      />
+      {isVoiceOrbOpen && (
+        <VoiceOrbScreen
+          isOpen={isVoiceOrbOpen}
+          onClose={() => {
+            window.__isVoiceOrbOpen = false;
+            setIsVoiceOrbOpen(false);
+            window.startHeroOrb?.();
+          }}
+        />
+      )}
     </>
   );
 }
