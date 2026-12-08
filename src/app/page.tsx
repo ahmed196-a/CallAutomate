@@ -9,7 +9,7 @@ const VoiceOrbScreen = dynamic(() => import("@/components/VoiceOrbScreen"), {
   ssr: false,
 });
 
-const LOGO_SRC = "/logo-removebg-preview.png";
+const LOGO_SRC = "/logo-opt.webp";
 
 declare global {
   interface Window {
@@ -206,6 +206,31 @@ export default function Home() {
       }
     }
 
+    let conVisible = true;
+    const conEl = document.getElementById("try");
+    let conObserver: IntersectionObserver | null = null;
+    if (conEl && "IntersectionObserver" in window) {
+      conVisible = false;
+      conObserver = new IntersectionObserver(
+        (entries) => {
+          const vis = entries[0].isIntersecting;
+          if (vis === conVisible) return;
+          conVisible = vis;
+          if (vis) {
+            play(currentKey);
+          } else {
+            cleanupOrderDemo();
+          }
+        },
+        { rootMargin: "120px" }
+      );
+      conObserver.observe(conEl);
+      (conEl as any)._demoCleanup = () => {
+        conObserver?.disconnect();
+        cleanupOrderDemo();
+      };
+    }
+
     document.querySelectorAll(".tabs button").forEach((b) => {
       (b as HTMLElement).onclick = () => {
         document.querySelectorAll(".tabs button").forEach((x) => {
@@ -216,116 +241,16 @@ export default function Home() {
         play(key);
       };
     });
-    play("call");
+    if (!conObserver) play("call");
 
-    // Module 2: Constellation Canvas & Card Tilt & Text Reveal & Lines simulation
+    // Module 2: Console & Bento Card Tilt & Text Reveal & Lines simulation
     (() => {
-      const cv = document.getElementById("cv") as HTMLCanvasElement;
       const hero = document.querySelector(".hero") as HTMLElement;
       const con = document.querySelector(".con") as HTMLElement;
-      if (cv) {
-        const c = cv.getContext("2d");
-        let P: { x: number; y: number; vx: number; vy: number }[] = [];
-        const M = { x: -999, y: -999 };
-        let W = 0,
-          H = 0;
-        let frRafId: number | null = null;
-        let heroObserver: IntersectionObserver | null = null;
-
-        function isCanvasVisible() {
-          return cv && (cv.offsetParent !== null || cv.offsetWidth > 0 || cv.offsetHeight > 0);
-        }
-
-        function rs() {
-          if (!cv || !c) return;
-          if (!isCanvasVisible()) {
-            if (frRafId) {
-              cancelAnimationFrame(frRafId);
-              frRafId = null;
-            }
-            return;
-          }
-          const d = window.devicePixelRatio || 1;
-          W = cv.offsetWidth;
-          H = cv.offsetHeight;
-          cv.width = W * d;
-          cv.height = H * d;
-          c.setTransform(d, 0, 0, d, 0, 0);
-          P = [];
-          for (let i = 0; i < (W < 700 ? 34 : 84); i++) {
-            P.push({
-              x: Math.random() * W,
-              y: Math.random() * H,
-              vx: Math.random() - 0.5,
-              vy: Math.random() - 0.5,
-            });
-          }
-          if (!frRafId && !R) fr();
-        }
-
-        function ln(
-          a: number,
-          b: number,
-          x: number,
-          y: number,
-          r: number,
-          g: number,
-          al: number
-        ) {
-          if (!c) return;
-          c.strokeStyle = "rgba(" + r + "," + g + ",240," + al + ")";
-          c.beginPath();
-          c.moveTo(a, b);
-          c.lineTo(x, y);
-          c.stroke();
-        }
-
-        let isHeroInView = true;
-        if (typeof window !== "undefined" && "IntersectionObserver" in window && hero) {
-          heroObserver = new IntersectionObserver((entries) => {
-            isHeroInView = entries[0].isIntersecting;
-          }, { threshold: 0.05 });
-          heroObserver.observe(hero);
-        }
-
-        function fr() {
-          if (!c || !isCanvasVisible()) {
-            frRafId = null;
-            return;
-          }
-          if (!R) frRafId = requestAnimationFrame(fr);
-
-          // Avoid burning CPU when offscreen or while modal call intro is active
-          const introActive = !document.body.classList.contains("go") && document.getElementById("in")?.style.display !== "none";
-          if (!isHeroInView || introActive) return;
-
-          c.clearRect(0, 0, W, H);
-          for (let i = 0; i < P.length; i++) {
-            const p = P[i];
-            if (!R) {
-              p.x += p.vx * 0.4;
-              p.y += p.vy * 0.4;
-              if (p.x < 0 || p.x > W) p.vx *= -1;
-              if (p.y < 0 || p.y > H) p.vy *= -1;
-            }
-            c.fillStyle = "rgba(46,115,237,.75)";
-            c.beginPath();
-            c.arc(p.x, p.y, 2.2, 0, 6.3);
-            c.fill();
-            for (let j = i + 1; j < P.length; j++) {
-              const q = P[j];
-              const d = Math.hypot(p.x - q.x, p.y - q.y);
-              if (d < 130) ln(p.x, p.y, q.x, q.y, 110, 80, 0.28 * (1 - d / 130));
-            }
-            const m = Math.hypot(p.x - M.x, p.y - M.y);
-            if (m < 200) ln(p.x, p.y, M.x, M.y, 59, 108, 0.8 * (1 - m / 200));
-          }
-        }
-
+      if (hero && con) {
         const finePointer = !HM && window.matchMedia("(pointer:fine)").matches;
-        if (hero && finePointer && window.innerWidth > 860) {
+        if (finePointer && window.innerWidth > 860) {
           let heroRect: DOMRect | null = null;
-          let cvRect: DOMRect | null = null;
           let tiltRafId: number | null = null;
           let latestX = 0;
           let latestY = 0;
@@ -344,8 +269,7 @@ export default function Home() {
             if (!HM && window.matchMedia("(pointer:fine)").matches && window.innerWidth > 860) {
               isHovered = true;
               heroRect = hero.getBoundingClientRect();
-              if (cv) cvRect = cv.getBoundingClientRect();
-              if (con) con.style.transition = "none";
+              con.style.transition = "none";
             }
           });
 
@@ -354,19 +278,14 @@ export default function Home() {
               if (!HM && window.matchMedia("(pointer:fine)").matches && window.innerWidth > 860) {
                 isHovered = true;
                 heroRect = hero.getBoundingClientRect();
-                if (cv) cvRect = cv.getBoundingClientRect();
-                if (con) con.style.transition = "none";
+                con.style.transition = "none";
               } else {
                 return;
               }
             }
             latestX = e.clientX;
             latestY = e.clientY;
-            if (cvRect) {
-              M.x = latestX - cvRect.left;
-              M.y = latestY - cvRect.top;
-            }
-            if (con && tiltRafId === null) {
+            if (tiltRafId === null) {
               tiltRafId = requestAnimationFrame(updateTilt);
             }
           });
@@ -374,41 +293,30 @@ export default function Home() {
           hero.addEventListener("mouseleave", () => {
             isHovered = false;
             heroRect = null;
-            cvRect = null;
             if (tiltRafId !== null) {
               cancelAnimationFrame(tiltRafId);
               tiltRafId = null;
             }
-            M.x = M.y = -999;
-            if (con) {
-              con.style.transition = "transform .25s ease-out";
-              con.style.transform = "";
-            }
+            con.style.transition = "transform .25s ease-out";
+            con.style.transform = "";
           });
 
           const updateHeroOnScroll = () => {
             if (isHovered && hero) {
               heroRect = hero.getBoundingClientRect();
-              if (cv) cvRect = cv.getBoundingClientRect();
-              if (con && tiltRafId === null) {
+              if (tiltRafId === null) {
                 tiltRafId = requestAnimationFrame(updateTilt);
               }
             }
           };
           scrollScheduler.subscribe("console-tilt", updateHeroOnScroll);
           window.addEventListener("resize", updateHeroOnScroll, { passive: true });
+          (window as any).__cvCleanup = () => {
+            if (tiltRafId !== null) cancelAnimationFrame(tiltRafId);
+            scrollScheduler.unsubscribe("console-tilt");
+            window.removeEventListener("resize", updateHeroOnScroll);
+          };
         }
-        window.addEventListener("resize", rs);
-        rs();
-        if (isCanvasVisible()) {
-          fr();
-        }
-        (window as any).__cvCleanup = () => {
-          if (frRafId) cancelAnimationFrame(frRafId);
-          if (heroObserver) heroObserver.disconnect();
-          scrollScheduler.unsubscribe("console-tilt");
-          window.removeEventListener("resize", rs);
-        };
       }
 
       if (!HM && window.matchMedia("(pointer:fine)").matches) {
@@ -1017,6 +925,12 @@ export default function Home() {
       function roll(n: number) {
         if (!od) return;
         const t = "€" + Math.round(n).toLocaleString("en-GB");
+        const applyTransforms = () => {
+          [].forEach.call(od.children, (e: any, i: number) => {
+            if (e.className === "dg")
+              e.firstChild.style.transform = "translateY(-" + t[i] + "em)";
+          });
+        };
         if (od.dataset.l !== String(t.length)) {
           od.dataset.l = String(t.length);
           od.innerHTML = t
@@ -1032,12 +946,10 @@ export default function Home() {
                 : "<span>" + c + "</span>"
             )
             .join("");
-          void od.offsetWidth;
+          requestAnimationFrame(applyTransforms);
+        } else {
+          applyTransforms();
         }
-        [].forEach.call(od.children, (e: any, i: number) => {
-          if (e.className === "dg")
-            e.firstChild.style.transform = "translateY(-" + t[i] + "em)";
-        });
       }
 
       function calc() {
@@ -1252,9 +1164,21 @@ export default function Home() {
         },
       ];
       let k = 0;
+      let toastInView = true;
       const ts = document.getElementById("tst");
+      const heroForToast = document.querySelector(".hero");
+      let toastObserver: IntersectionObserver | null = null;
+      if (heroForToast && "IntersectionObserver" in window) {
+        toastObserver = new IntersectionObserver(
+          (entries) => {
+            toastInView = entries[0].isIntersecting;
+          },
+          { rootMargin: "100px" }
+        );
+        toastObserver.observe(heroForToast);
+      }
       function nt() {
-        if (!ts) return;
+        if (!ts || !toastInView || document.hidden) return;
         const x = T[k++ % T.length];
         ts.innerHTML =
           '<div class="ti ' +
@@ -1276,6 +1200,10 @@ export default function Home() {
       if ((window as any).__toastTimeout) {
         clearTimeout((window as any).__toastTimeout);
       }
+      if ((window as any).__toastObserver) {
+        (window as any).__toastObserver.disconnect();
+      }
+      (window as any).__toastObserver = toastObserver;
 
       (window as any).__toastTimeout = setTimeout(
         () => {
@@ -1385,8 +1313,9 @@ export default function Home() {
             "</span><b>" +
             o[3] +
             "</b></div>";
-          void s.offsetWidth;
-          s.classList.add("in2");
+          requestAnimationFrame(() => {
+            s.classList.add("in2");
+          });
           const stBadge = s.querySelector(".st");
           if (stBadge) {
             tt.push(
@@ -1454,17 +1383,53 @@ export default function Home() {
             });
         }
         ck();
-        const ckInterval = setInterval(ck, 20000);
-        sel(0);
-        if (!R) {
-          au = setInterval(() => {
-            sel((cur + 1) % P.length);
-          }, 11000);
-        }
-        (window as any).__posDemoCleanup = () => {
+        let ckInterval: any = null;
+        let posActive = false;
+        let posObserver: IntersectionObserver | null = null;
+        const posSection = document.getElementById("integrations");
+
+        const startPosDemo = () => {
+          if (posActive) return;
+          posActive = true;
+          ck();
+          ckInterval = setInterval(ck, 20000);
+          sel(cur);
+          if (!R) {
+            au = setInterval(() => {
+              sel((cur + 1) % P.length);
+            }, 11000);
+          }
+        };
+
+        const stopPosDemo = () => {
+          if (!posActive) return;
+          posActive = false;
           clearInterval(ckInterval);
           clearInterval(au);
           clearInterval(tm);
+          tt.forEach(clearTimeout);
+          tt = [];
+        };
+
+        if (posSection && "IntersectionObserver" in window) {
+          posObserver = new IntersectionObserver(
+            (entries) => {
+              if (entries[0].isIntersecting) {
+                startPosDemo();
+              } else {
+                stopPosDemo();
+              }
+            },
+            { rootMargin: "150px" }
+          );
+          posObserver.observe(posSection);
+        } else {
+          startPosDemo();
+        }
+
+        (window as any).__posDemoCleanup = () => {
+          posObserver?.disconnect();
+          stopPosDemo();
           clr();
         };
       }
@@ -3085,15 +3050,23 @@ export default function Home() {
       );
 
       const animTargets = [
+        document.querySelector(".hero"),
         document.querySelector(".orb"),
         document.querySelector(".big"),
         document.querySelector(".con"),
-        document.querySelector(".pill"),
-        document.querySelector("h1 span"),
+        document.querySelector(".mq"),
+        document.getElementById("products"),
+        document.getElementById("story"),
         document.getElementById("lines"),
+        document.getElementById("integrations"),
+        document.getElementById("pv"),
       ];
-      animTargets.forEach((el) => {
-        if (el) offscreenAnimObserver?.observe(el);
+      animTargets.forEach((el, idx) => {
+        if (el) {
+          // Pre-pause below-the-fold sections immediately so they consume 0 GPU during initial paint
+          if (idx >= 2) el.classList.add("anim-paused");
+          offscreenAnimObserver?.observe(el);
+        }
       });
     }
 
@@ -3129,6 +3102,9 @@ export default function Home() {
       }
       if ((window as any).__introCleanup) {
         (window as any).__introCleanup();
+      }
+      if ((window as any).__toastObserver) {
+        (window as any).__toastObserver.disconnect();
       }
       if ((window as any).__posDemoCleanup) {
         (window as any).__posDemoCleanup();

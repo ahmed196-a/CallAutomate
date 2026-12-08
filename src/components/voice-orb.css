@@ -33,7 +33,7 @@
     radial-gradient(ellipse 65% 50% at 50% 45%, rgba(139, 92, 246, 0.06), transparent 75%),
     linear-gradient(to bottom, #f7f6fe 0%, #ebeffa 60%, #e0e6f7 100%);
   color: #0f172a;
-  font-family: "Work Sans", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-work-sans),"Work Sans", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   animation: voFadeIn 0.35s ease both;
 }
@@ -44,7 +44,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: Outfit, "Work Sans", sans-serif;
+  font-family: var(--font-outfit),Outfit, var(--font-work-sans),"Work Sans", sans-serif;
   font-weight: 900;
   font-size: clamp(4rem, 14vw, 13rem);
   letter-spacing: -0.05em;
@@ -85,7 +85,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: Outfit, sans-serif;
+  font-family: var(--font-outfit),Outfit, sans-serif;
   font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -110,7 +110,7 @@
   padding: 7px 14px;
   border-radius: 999px;
   background: rgba(46, 115, 237, 0.08);
-  font-family: Outfit, sans-serif;
+  font-family: var(--font-outfit),Outfit, sans-serif;
   font-size: 13px;
   font-weight: 600;
   color: #1e4fd8;
@@ -132,7 +132,7 @@
   padding: 10px 20px;
   border-radius: 999px;
   border: 0;
-  font-family: Outfit, sans-serif;
+  font-family: var(--font-outfit),Outfit, sans-serif;
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
@@ -194,7 +194,7 @@
 
 .vo-status-title {
   margin: 0 0 2px;
-  font-family: Outfit, sans-serif;
+  font-family: var(--font-outfit),Outfit, sans-serif;
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -298,7 +298,7 @@
   min-width: 0;
   border: none;
   background: transparent;
-  font-family: "Work Sans", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-work-sans),"Work Sans", system-ui, -apple-system, sans-serif;
   font-size: 13.5px;
   font-weight: 500;
   color: #0b0e1a;
@@ -388,7 +388,7 @@
 
 .vo-cap.agent .vo-cap-text {
   margin: 0;
-  font-family: "Work Sans", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-work-sans),"Work Sans", system-ui, -apple-system, sans-serif;
   font-weight: 500;
   font-size: clamp(16px, 1.8vw, 21px);
   line-height: 1.48;
@@ -438,7 +438,7 @@
 .vo-cap.user .vo-cap-text {
   margin: 0;
   text-align: left;
-  font-family: "Work Sans", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-work-sans),"Work Sans", system-ui, -apple-system, sans-serif;
   font-size: clamp(13.5px, 1.4vw, 15.5px);
   font-weight: 500;
   line-height: 1.4;
@@ -493,7 +493,7 @@
   border-radius: 999px;
   background: #fff;
   color: #0f172a;
-  font-family: Outfit, sans-serif;
+  font-family: var(--font-outfit),Outfit, sans-serif;
   font-size: 13.5px;
   font-weight: 700;
   white-space: nowrap;
@@ -529,7 +529,7 @@
   border-radius: 999px;
   background: #0f172a;
   color: #fff;
-  font-family: "Work Sans", system-ui, sans-serif;
+  font-family: var(--font-work-sans),"Work Sans", system-ui, sans-serif;
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.4), 0 0 0 1px rgba(56, 189, 248, 0.25);
   animation: voPop 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -558,7 +558,7 @@
 .vo-docked-info { display: flex; flex-direction: column; min-width: 0; }
 
 .vo-docked-title {
-  font-family: Outfit, sans-serif;
+  font-family: var(--font-outfit),Outfit, sans-serif;
   font-size: 13.5px;
   font-weight: 700;
   color: #fff;

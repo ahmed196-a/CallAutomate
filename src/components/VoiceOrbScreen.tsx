@@ -1072,7 +1072,7 @@ export default function VoiceOrbScreen({ isOpen, onClose }: VoiceOrbScreenProps)
         <header className="vo-screen-header">
           <div className="vo-header-left">
             <div className="vo-brand">
-              <img src="/logo-removebg-preview.png" alt="CallAutomate" className="vo-brand-logo" />
+              <img src="/logo-opt.webp" alt="CallAutomate" className="vo-brand-logo" />
               <span>CallAutomate</span>
             </div>
             <span className="vo-session-pill">
